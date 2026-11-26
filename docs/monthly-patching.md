@@ -2,13 +2,40 @@
 
 Add a dated section after each month's dependency review. Record resolved versions, the reason for each change, and any findings left for follow-up.
 
-## 2026-10-01
+## 2026-11-26
 
 | Dependency | From | To | Why |
 | --- | --- | --- | --- |
-| Axios (worker dependency, root resolution, and lockfile) | 1.18.0 | 1.20.0 | Fix production advisories involving outbound request manipulation, header injection, proxy/DNS bypass, and denial of service. |
+| `eslint` (root and worker devDependencies) | 10.14.0 | `^10.15.0` (resolved 10.15.0) | Compatible same-major update. Its supported lint graph uses `minimatch@11`, removing the vulnerable `minimatch@10.2.6` path without a global override. |
+| `@typescript-eslint/eslint-plugin`, `@typescript-eslint/parser` | `^8.72.1` (resolved 8.72.1) | `^8.73.0` (both resolved 8.74.0) | Keep the parser/plugin suite aligned while updating the compatible TypeScript ESLint parent; this also moves its `minimatch` path to v11. |
+| Lint dependency graph (`minimatch`) | 10.2.6 | 11.0.9 | Resolved through the updated ESLint and TypeScript ESLint parents. `minimatch@9.0.9` remains in release tooling and is still affected; no cross-major override was used. |
 
-The production Yarn audit reported no advisories after patching. Worker unit tests passed before and after; the worker TypeScript build passed after. The full audit still reports advisories in development/release tooling, which need separate review.
+No production dependency or application code changed. The `node-gyp@npm:latest` path behind optional `fsevents` was examined for the critical `tar@6.2.1` findings, but the installed published `fsevents@2.3.3` package contains only its prebuilt `fsevents.node` binary and no `binding.gyp` or native source. It has no install hook to rebuild that binary. A real native rebuild therefore could not be validated from this package, so the proposed `node-gyp@11.5.0` resolution was removed rather than retained without a smoke test. The lock keeps its existing `node-gyp@npm:latest` -> 10.0.1 resolution; the tar v6 advisories remain for a focused native-build/CI validation. Do not refresh this moving tag to the current node-gyp 13 line without validating the Node 24.0 CI image.
+
+### Audit and verification
+
+The pre-patch baseline and fresh post-patch audits both completed without stderr. The all-dependency Yarn audit exits 1 because findings remain; the production audit exits 1 for the `cron-parser` deprecation, not a production security advisory. OSV scanned the public name/version SBOM generated from the full lockfile, including development, optional, and builtin-patched package locators (no source or private workspace metadata).
+
+| Audit scope | Before | After |
+| --- | --- | --- |
+| All dependencies, Yarn | 21 records: 17 security advisories and 4 deprecations; 1 critical, 10 high, 10 moderate; exit 1 | 21 records: 17 security advisories and 4 deprecations; 1 critical, 10 high, 10 moderate; exit 1 |
+| All dependencies, OSV | 952 public components; 17 distinct GHSAs, 19 advisory/package instances across 8 affected name/version pairs; exit 1 | 953 public components; 17 distinct GHSAs, 18 advisory/package instances across 7 affected name/version pairs; exit 1 |
+| Production, Yarn | 1 moderate `cron-parser` deprecation; no security advisory; exit 1 | 1 moderate `cron-parser` deprecation; no security advisory; exit 1 |
+
+The post-patch lock scan still reports 17 distinct security advisories (1 critical, 10 high, 6 moderate):
+
+| Installed package | Severity and advisory | Follow-up |
+| --- | --- | --- |
+| `@sigstore/core@2.0.0` | Moderate: GHSA-jfc7-64v2-mr8c | Release/signing-tooling parent migration; do not override the parent major. |
+| `glob@10.5.0` | Moderate: GHSA-3g3m-2fjr-6pw4 | Current release-tooling parent ranges; defer to a compatible parent migration. |
+| `minimatch@9.0.9` | Moderate: GHSA-g3hv-75wg-m249 | Retained by npm/release-tooling parents; fixing it requires a parent migration, not a global v11 override. |
+| `pacote@19.0.3`, `pacote@20.0.1` | High: GHSA-w4pp-8pjf-rmxw | Release-tooling parent migration. |
+| `sigstore@3.1.0` | High: GHSA-52v5-jr5w-gjxr | Release/signing-tooling parent migration. |
+| `tar@6.2.1` | Critical: GHSA-23hp-3jrh-7fpw. High: GHSA-34x7-hfp2-rc4v, GHSA-83g3-92jg-28cx, GHSA-8qq5-rm4j-mr97, GHSA-8x88-c5mf-7j5w, GHSA-9ppj-qmqm-q256, GHSA-qffp-2rhf-9h96, GHSA-r292-9mhp-454m, GHSA-r6q2-hw4h-h46w. Moderate: GHSA-gvwx-54wh-qm9j, GHSA-vmf3-w455-68vh, GHSA-w8wr-v893-vjvp. | The old tagged `node-gyp@10.0.1` -> `make-fetch-happen@13` -> `cacache@18` chain. Defer the parent-major change until a real native rebuild can be validated on local and CI Node 24. |
+
+Four moderate deprecation records remain: production `cron-parser@4.9.0`, plus `glob@7.2.3`, `inflight@1.0.6`, and `semver-diff@5.0.0` in tooling. Moving production `cron-parser` to v5 requires the separate `pg-boss` migration; removing the tooling deprecations requires Babel/Jest or release-tooling work. The low-severity `deepmerge@4.3.1` advisory GHSA-gcqx-w48m-w2h4 was withdrawn on 2026-11-16 and is absent from both fresh scans; `deepmerge` was not changed.
+
+The same checks passed before and after the patch: `yarn worker test` (3 suites, 11 tests), `yarn lint`, and `yarn worker build`. `yarn install --immutable --mode=skip-build` passed. One initial resolution attempt exposed the inherited `NODE_TLS_REJECT_UNAUTHORIZED=0` warning; subsequent Yarn operations unset it. The final lock was checked with `--immutable --check-cache`, TLS verification enabled, and the public npm registry. That command exited successfully but emitted Yarn warning YN0066 that its existing optional TypeScript builtin patch could not apply hunk #1; the ordinary immutable install, lint, tests, and TypeScript build all passed.
 
 ## 2026-11-05
 
@@ -68,3 +95,11 @@ Ranges below are the audit's affected ranges; the installed versions are the exa
 | `semver-diff@5.0.0` | Yarn deprecation, moderate, `5.0.0` | Used by the current semantic-release toolchain; removal is deferred to a release-tooling migration. |
 | `sigstore@3.1.0` | GHSA-52v5-jr5w-gjxr, high, `<=4.1.0` | The current npm/release-tooling dependency ranges do not permit the fixed line. Defer to a compatible parent migration rather than override across majors. |
 | `tar@6.2.1` | GHSA-34x7-hfp2-rc4v (high, `<7.5.7`); GHSA-8qq5-rm4j-mr97 (high, `<=7.5.2`); GHSA-83g3-92jg-28cx (high, `<7.5.8`); GHSA-qffp-2rhf-9h96 (high, `<=7.5.9`); GHSA-9ppj-qmqm-q256 (high, `<=7.5.10`); GHSA-r6q2-hw4h-h46w (high, `<=7.5.3`); GHSA-vmf3-w455-68vh (moderate, `<=7.5.15`); GHSA-w8wr-v893-vjvp (moderate, `<=7.5.17`); GHSA-23hp-3jrh-7fpw (critical, `<=7.5.18`); GHSA-8x88-c5mf-7j5w (high, `<=7.5.17`); GHSA-gvwx-54wh-qm9j (moderate, `<=7.5.16`); GHSA-r292-9mhp-454m (high, `<=7.5.20`) | Current `node-gyp@10`/`cacache@18` parents require tar v6. The patched v7 line is present where compatible, but moving these remaining parents to v7 needs a validated parent-major migration. This includes the reported denial-of-service findings. |
+
+## 2026-10-01
+
+| Dependency | From | To | Why |
+| --- | --- | --- | --- |
+| Axios (worker dependency, root resolution, and lockfile) | 1.18.0 | 1.20.0 | Fix production advisories involving outbound request manipulation, header injection, proxy/DNS bypass, and denial of service. |
+
+The production Yarn audit reported no advisories after patching. Worker unit tests passed before and after; the worker TypeScript build passed after. The full audit still reports advisories in development/release tooling, which need separate review.
