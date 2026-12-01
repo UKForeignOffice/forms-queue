@@ -2,7 +2,7 @@
 # Stage 1
 # Base image contains the updated OS and
 # It also configures the non-root user that will be given permission to copied files/folders in every subsequent stages
-FROM node:24-alpine AS base
+FROM node:25-alpine AS base
 RUN apk update && \
     apk upgrade && \
     apk add --no-cache bash git
@@ -24,7 +24,7 @@ RUN yarn workspaces focus @forms-queue/worker --production
 # Stage 3
 # Build stage
 # In this layer we copy the built output from stage 2, ensuring the docker image is as light as possible
-FROM node:24-alpine AS dist
+FROM node:25-alpine AS dist
 WORKDIR /usr/dist/app
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/include/node
 COPY .yarn .yarn
