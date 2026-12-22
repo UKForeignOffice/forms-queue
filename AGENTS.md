@@ -34,6 +34,6 @@ Jest tests live in `worker/src/**/__tests__/` and do not require a live database
 
 ## CI and documentation
 
-CircleCI runs worker lint and tests and owns image publishing and test deployment. GitHub Actions runs CodeQL and semantic-release.
+CircleCI runs worker lint and tests and owns image publishing and test deployment. GitHub Actions runs CodeQL and semantic-release; the Copilot setup workflow prepares cloud-agent dependencies without running deployments.
 
 See the [README](README.md) for setup, the [worker guide](worker/src/README.md) for the submission flow, and [monthly patching](docs/monthly-patching.md) for dependency history. [Troubleshooting](TROUBLESHOOTING.md) includes older schema examples and job-changing SQL: check the effective schema and start with read-only queries. [Release notes](CHANGELOG.md) come from semantic-release.
