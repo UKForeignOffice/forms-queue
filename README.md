@@ -83,3 +83,16 @@ See [TROUBLESHOOTING.md](./TROUBLESHOOTING.md) on how to troubleshoot the worker
 | QUEUE_DRAIN_SCHEMA         | string?    |                                           | Moves inflight (created) messages from this schema to QUEUE_SCHEMA                                                                                           |
 
 Types are described as string/int since kubernetes only accepts strings. Strings are parsed into int.
+
+## Contributing
+
+Create a branch from `main` and open a pull request describing the change and how you checked it. Use the Node version in [`.nvmrc`](.nvmrc) and run these commands from the repository root:
+
+```sh
+yarn install --immutable
+yarn worker lint
+yarn worker build --noEmit
+yarn worker test
+```
+
+These checks do not require PostgreSQL or a live webhook. See [AGENTS.md](AGENTS.md) for the code map and development conventions, and the [changelog](CHANGELOG.md) for release history.

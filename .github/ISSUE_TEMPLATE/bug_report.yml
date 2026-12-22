@@ -1,0 +1,26 @@
+name: Bug report
+description: Report a reproducible problem with the forms queue worker.
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: Use synthetic examples. Do not include real submissions, webhook URLs, connection strings, or credentials.
+  - type: textarea
+    id: behaviour
+    attributes:
+      label: Actual and expected behaviour
+      description: Describe what happened and what you expected the worker to do.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Include the worker version or commit and whether this happened locally or in a deployed environment.
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Sanitised diagnostics
+      description: Include the queue state, retry count, and relevant error code if known. Remove payloads and private identifiers.
